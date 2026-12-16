@@ -56,7 +56,7 @@ def slug(s):
 PROMPT = """You write 25-second vertical video scripts for a page called FounderWord:
 one startup word a day, explained for first-time founders.
 Word: "{topic}"
-Return ONLY JSON: {{"lines":[{{"text":"...","search":"...","emoji":"one emoji that illustrates the line"}}]}}
+Return ONLY JSON: {{"lines":[{{"text":"...","search":"...","emoji":"one emoji that illustrates the line","extra":["emoji","emoji"]}}]}}
 Rules: 5 or 6 lines. Line 1 is a hook (max 9 words) that stops the scroll, e.g. a
 surprising claim or question. Lines 2-4 explain ONE idea in plain English with one
 concrete example. Last line is a payoff, then "Follow for tomorrow's word." Each line
@@ -122,7 +122,7 @@ def make_voice(lines):
         wavs.append(WORK / f"p{i}.wav")
         scenes.append({"start": t, "end": t + d,
                        "words": [(w, t + a, t + b) for w, a, b in words], "search": ln["search"],
-                       "emoji": ln.get("emoji", "")})
+                       "emoji": ln.get("emoji", ""), "extra": ln.get("extra", [])})
         t += d
     lst = WORK / "audio.txt"
     lst.write_text("".join(f"file '{p.name}'\n" for p in wavs))
@@ -150,13 +150,16 @@ def fetch_pexels(query, i):
     return None
 
 
-def make_emoji_png(emoji, path):
-    """Big colour emoji on a soft glow disc (free, offline illustration)."""
+def make_emoji_png(emoji, path, disc=True, size=520):
+    """Colour emoji (optionally on a soft glow disc) - free, offline illustration."""
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.truetype("C:/Windows/Fonts/seguiemj.ttf", 109)
     tmp = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
     ImageDraw.Draw(tmp).text((10, 10), emoji, font=font, embedded_color=True)
-    tmp = tmp.crop(tmp.getbbox()).resize((520, 520), Image.LANCZOS)
+    tmp = tmp.crop(tmp.getbbox()).resize((size, size), Image.LANCZOS)
+    if not disc:
+        tmp.save(path)
+        return
     canvas = Image.new("RGBA", (760, 760), (0, 0, 0, 0))
     d = ImageDraw.Draw(canvas)
     d.ellipse((20, 20, 740, 740), fill=(255, 255, 255, 38))
@@ -178,13 +181,20 @@ def make_scene_clip(i, sc):
         return out
     shutil.copy("C:/Windows/Fonts/ariblk.ttf", WORK / "ariblk.ttf")
     make_emoji_png(sc.get("emoji") or "\u2728", WORK / f"emoji{i}.png")
+    ex = (sc.get("extra") or ["\u2728", "\u2b50"])[:2]
+    for k, e in enumerate(ex):
+        make_emoji_png(e, WORK / f"sat{i}_{k}.png", disc=False, size=210)
     c0, c1 = PALETTE[i % len(PALETTE)], PALETTE[(i + 2) % len(PALETTE)]
     word = re.sub(r"[^A-Za-z0-9 =]", "", TITLE or TOPIC).upper()
     fs = min(120, int(940 / (0.78 * max(len(word), 1))))
     dt = "fontfile=ariblk.ttf:fontcolor=white:x=(w-text_w)/2"
-    fc = (f"[1:v]format=rgba,fade=t=in:st=0:d=0.35:alpha=1[e];"
-          f"[0:v][e]overlay=x=(W-w)/2:y='520+28*sin(2*PI*t/2.2)'[o];"
-          f"[o]vignette=PI/4,"
+    pop = "'max(2,760*(1-exp(-9*t))*(1+0.07*sin(11*t)))'"
+    fc = (f"[1:v]format=rgba,scale=w={pop}:h={pop}:eval=frame,format=rgba[m];"
+          f"[0:v][m]overlay=x='W/2-w/2':y='900-h/2+26*sin(2*PI*t/2.2)':format=auto[o1];"
+          f"[2:v]format=rgba[s0];[3:v]format=rgba[s1];"
+          f"[o1][s0]overlay=x='W/2+360*cos(2*PI*t/3.2)-w/2':y='900+330*sin(2*PI*t/3.2)-h/2':format=auto[o2];"
+          f"[o2][s1]overlay=x='W/2+360*cos(2*PI*t/3.2+PI)-w/2':y='900+330*sin(2*PI*t/3.2+PI)-h/2':format=auto[o3];"
+          f"[o3]vignette=PI/4,fade=t=in:st=0:d=0.18:color=white,"
           f"drawtext={dt}:text='{PAGE_NAME}':fontsize=54:y=100:alpha=0.85,"
           f"drawtext={dt}:text='{TAGLINE}':fontsize=38:y=170:alpha=0.6,"
           f"drawtext={dt}:text='{word}':fontsize={fs}:y=270:shadowx=6:shadowy=6,"
@@ -192,7 +202,8 @@ def make_scene_clip(i, sc):
           f"format=yuv420p[v]")
     run([FFMPEG, "-y", "-f", "lavfi", "-i",
          f"gradients=size={W}x{H}:rate={FPS}:c0={c0}:c1={c1}:x0=0:y0=0:x1={W}:y1={H}:speed=0.03",
-         "-loop", "1", "-i", f"emoji{i}.png", "-t", f"{dur:.3f}",
+         "-loop", "1", "-i", f"emoji{i}.png", "-loop", "1", "-i", f"sat{i}_0.png",
+         "-loop", "1", "-i", f"sat{i}_1.png", "-t", f"{dur:.3f}",
          "-filter_complex", fc, "-map", "[v]", *enc, scene_name], cwd=WORK)
     return out
 
@@ -220,12 +231,17 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
     ev = []
     for sc in scenes:
         words = sc["words"]
-        for k in range(0, len(words), 3):  # 3 words per caption, big and fast
+        for k in range(0, len(words), 3):
             grp = words[k:k + 3]
-            start = grp[0][1]
-            end = words[k + 3][1] if k + 3 < len(words) else sc["end"] - 0.05
-            txt = " ".join(w for w, _, _ in grp).upper()
-            ev.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\an5\\pos({W//2},{int(H*0.70)})}}{txt}")
+            for j, (w, a0, b0) in enumerate(grp):
+                end = grp[j + 1][1] if j + 1 < len(grp) else (words[k + 3][1] if k + 3 < len(words) else sc["end"] - 0.05)
+                parts = []
+                for q, (ww, _, _) in enumerate(grp):
+                    col = "&H0050D1FF&" if q == j else "&H00FFFFFF&"
+                    parts.append(f"{{\\c{col}}}{ww.upper()}")
+                txt = " ".join(parts)
+                ev.append(f"Dialogue: 0,{ts(a0)},{ts(end)},Cap,,0,0,0,,{{\\an5\\pos({W//2},{int(H*0.70)})"
+                          f"\\fscx118\\fscy118\\t(0,110,\\fscx100\\fscy100)}}{txt}")
     (WORK / "captions.ass").write_text(head + "\n".join(ev), encoding="utf-8")
 
 

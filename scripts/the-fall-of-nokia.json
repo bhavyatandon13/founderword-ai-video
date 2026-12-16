@@ -4,32 +4,56 @@
   {
    "text": "Nokia ruled every phone store on Earth",
    "search": "old nokia phones",
-   "emoji": "📱"
+   "emoji": "📱",
+   "extra": [
+    "🏆",
+    "🌍"
+   ]
   },
   {
    "text": "Then 2007 happened, and everything changed",
    "search": "iphone launch 2007",
-   "emoji": "🍎"
+   "emoji": "🍎",
+   "extra": [
+    "📅",
+    "💥"
+   ]
   },
   {
    "text": "Apple built a touchscreen computer, not a phone",
    "search": "smartphone touchscreen closeup",
-   "emoji": "👆"
+   "emoji": "👆",
+   "extra": [
+    "💻",
+    "✨"
+   ]
   },
   {
    "text": "Android exploded, giving every brand a modern OS",
    "search": "android smartphones lineup",
-   "emoji": "🤖"
+   "emoji": "🤖",
+   "extra": [
+    "🚀",
+    "📈"
+   ]
   },
   {
    "text": "Nokia's software stayed clunky while rivals sprinted ahead",
    "search": "outdated flip phone menu",
-   "emoji": "🐌"
+   "emoji": "🐌",
+   "extra": [
+    "⏰",
+    "📉"
+   ]
   },
   {
    "text": "In 2014, Microsoft bought what was left. Follow for more.",
    "search": "microsoft office building",
-   "emoji": "🏢"
+   "emoji": "🏢",
+   "extra": [
+    "💸",
+    "🤝"
+   ]
   }
  ]
 }

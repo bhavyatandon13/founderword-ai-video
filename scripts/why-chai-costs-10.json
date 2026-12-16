@@ -4,32 +4,56 @@
   {
    "text": "Why does one cup of chai cost only ten rupees?",
    "search": "steaming chai glass",
-   "emoji": "☕"
+   "emoji": "☕",
+   "extra": [
+    "🌟",
+    "💵"
+   ]
   },
   {
    "text": "Tea leaves and milk cost almost nothing per small cup.",
    "search": "tea leaves",
-   "emoji": "🍃"
+   "emoji": "🍃",
+   "extra": [
+    "🥛",
+    "📦"
+   ]
   },
   {
    "text": "A street vendor buys sugar, milk and tea in bulk, every day.",
    "search": "chai stall vendor",
-   "emoji": "🛒"
+   "emoji": "🛒",
+   "extra": [
+    "🚚",
+    "📅"
+   ]
   },
   {
    "text": "No rent, no staff, just one cart and firewood.",
    "search": "roadside tea cart",
-   "emoji": "🔥"
+   "emoji": "🔥",
+   "extra": [
+    "🚫",
+    "🏠"
+   ]
   },
   {
    "text": "Selling hundreds of cups a day turns pennies into profit.",
    "search": "crowded street stall",
-   "emoji": "💰"
+   "emoji": "💰",
+   "extra": [
+    "📊",
+    "🔁"
+   ]
   },
   {
    "text": "Small margins, huge volume. That's the real secret. Follow for more.",
    "search": "pouring chai",
-   "emoji": "📈"
+   "emoji": "📈",
+   "extra": [
+    "🎯",
+    "✨"
+   ]
   }
  ]
 }
