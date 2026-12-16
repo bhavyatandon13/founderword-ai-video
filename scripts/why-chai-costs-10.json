@@ -1,9 +1,35 @@
-{"title": "CHAI = Rs 10",
+{
+ "title": "CHAI = Rs 10",
  "lines": [
-  {"text": "Why does one cup of chai cost only ten rupees?", "search": "steaming chai glass"},
-  {"text": "Tea leaves and milk cost almost nothing per small cup.", "search": "tea leaves"},
-  {"text": "A street vendor buys sugar, milk and tea in bulk, every day.", "search": "chai stall vendor"},
-  {"text": "No rent, no staff, just one cart and firewood.", "search": "roadside tea cart"},
-  {"text": "Selling hundreds of cups a day turns pennies into profit.", "search": "crowded street stall"},
-  {"text": "Small margins, huge volume. That's the real secret. Follow for more.", "search": "pouring chai"}
- ]}
+  {
+   "text": "Why does one cup of chai cost only ten rupees?",
+   "search": "steaming chai glass",
+   "emoji": "☕"
+  },
+  {
+   "text": "Tea leaves and milk cost almost nothing per small cup.",
+   "search": "tea leaves",
+   "emoji": "🍃"
+  },
+  {
+   "text": "A street vendor buys sugar, milk and tea in bulk, every day.",
+   "search": "chai stall vendor",
+   "emoji": "🛒"
+  },
+  {
+   "text": "No rent, no staff, just one cart and firewood.",
+   "search": "roadside tea cart",
+   "emoji": "🔥"
+  },
+  {
+   "text": "Selling hundreds of cups a day turns pennies into profit.",
+   "search": "crowded street stall",
+   "emoji": "💰"
+  },
+  {
+   "text": "Small margins, huge volume. That's the real secret. Follow for more.",
+   "search": "pouring chai",
+   "emoji": "📈"
+  }
+ ]
+}

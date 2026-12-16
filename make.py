@@ -56,7 +56,7 @@ def slug(s):
 PROMPT = """You write 25-second vertical video scripts for a page called FounderWord:
 one startup word a day, explained for first-time founders.
 Word: "{topic}"
-Return ONLY JSON: {{"lines":[{{"text":"...","search":"..."}}]}}
+Return ONLY JSON: {{"lines":[{{"text":"...","search":"...","emoji":"one emoji that illustrates the line"}}]}}
 Rules: 5 or 6 lines. Line 1 is a hook (max 9 words) that stops the scroll, e.g. a
 surprising claim or question. Lines 2-4 explain ONE idea in plain English with one
 concrete example. Last line is a payoff, then "Follow for tomorrow's word." Each line
@@ -121,7 +121,8 @@ def make_voice(lines):
         run([FFMPEG, "-y", "-i", wav, "-af", "apad=pad_dur=0.25", "-t", f"{d:.3f}", WORK / f"p{i}.wav"])
         wavs.append(WORK / f"p{i}.wav")
         scenes.append({"start": t, "end": t + d,
-                       "words": [(w, t + a, t + b) for w, a, b in words], "search": ln["search"]})
+                       "words": [(w, t + a, t + b) for w, a, b in words], "search": ln["search"],
+                       "emoji": ln.get("emoji", "")})
         t += d
     lst = WORK / "audio.txt"
     lst.write_text("".join(f"file '{p.name}'\n" for p in wavs))
@@ -149,6 +150,21 @@ def fetch_pexels(query, i):
     return None
 
 
+def make_emoji_png(emoji, path):
+    """Big colour emoji on a soft glow disc (free, offline illustration)."""
+    from PIL import Image, ImageDraw, ImageFont
+    font = ImageFont.truetype("C:/Windows/Fonts/seguiemj.ttf", 109)
+    tmp = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+    ImageDraw.Draw(tmp).text((10, 10), emoji, font=font, embedded_color=True)
+    tmp = tmp.crop(tmp.getbbox()).resize((520, 520), Image.LANCZOS)
+    canvas = Image.new("RGBA", (760, 760), (0, 0, 0, 0))
+    d = ImageDraw.Draw(canvas)
+    d.ellipse((20, 20, 740, 740), fill=(255, 255, 255, 38))
+    d.ellipse((90, 90, 670, 670), fill=(255, 255, 255, 30))
+    canvas.alpha_composite(tmp, (120, 120))
+    canvas.save(path)
+
+
 def make_scene_clip(i, sc):
     dur = sc["end"] - sc["start"]
     out = WORK / f"scene{i}.mp4"
@@ -157,24 +173,27 @@ def make_scene_clip(i, sc):
     vf_fit = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1"
     enc = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
     if src:
-        # slow push-in for motion, darken slightly so captions pop
         vf = vf_fit + f",eq=brightness=-0.08,zoompan=z='min(zoom+0.0006,1.12)':d=1:s={W}x{H}:fps={FPS}"
         run([FFMPEG, "-y", "-stream_loop", "-1", "-i", src, "-t", f"{dur:.3f}", "-vf", vf, *enc, out])
-    else:
-        c = PALETTE[i % len(PALETTE)]
-        for f in ("ariblk.ttf",):
-            if (Path("C:/Windows/Fonts") / f).exists():
-                shutil.copy(Path("C:/Windows/Fonts") / f, WORK / f)
-        word = re.sub(r"[^A-Za-z0-9 =]", "", TITLE or TOPIC).upper()
-        fs = min(150, int(940 / (0.78 * max(len(word), 1))))
-        dt = "fontfile=ariblk.ttf:fontcolor=white:x=(w-text_w)/2"
-        vf = (f"format=yuv420p,vignette=PI/4,"
-              f"drawtext={dt}:text='{PAGE_NAME}':fontsize=54:y=130:alpha=0.85,"
-              f"drawtext={dt}:text='{TAGLINE}':fontsize=40:y=210:alpha=0.6,"
-              f"drawtext={dt}:text='{word}':fontsize={fs}:y=560:shadowx=6:shadowy=6,"
-              f"drawbox=x=90:y=760:w='(iw-180)*min(t/{dur:.2f}\\,1)':h=14:color=0xffd166@0.95:t=fill")
-        run([FFMPEG, "-y", "-f", "lavfi", "-i", f"color=c={c}:s={W}x{H}:r={FPS}", "-t", f"{dur:.3f}",
-             "-vf", vf, *enc, scene_name], cwd=WORK)
+        return out
+    shutil.copy("C:/Windows/Fonts/ariblk.ttf", WORK / "ariblk.ttf")
+    make_emoji_png(sc.get("emoji") or "\u2728", WORK / f"emoji{i}.png")
+    c0, c1 = PALETTE[i % len(PALETTE)], PALETTE[(i + 2) % len(PALETTE)]
+    word = re.sub(r"[^A-Za-z0-9 =]", "", TITLE or TOPIC).upper()
+    fs = min(120, int(940 / (0.78 * max(len(word), 1))))
+    dt = "fontfile=ariblk.ttf:fontcolor=white:x=(w-text_w)/2"
+    fc = (f"[1:v]format=rgba,fade=t=in:st=0:d=0.35:alpha=1[e];"
+          f"[0:v][e]overlay=x=(W-w)/2:y='520+28*sin(2*PI*t/2.2)'[o];"
+          f"[o]vignette=PI/4,"
+          f"drawtext={dt}:text='{PAGE_NAME}':fontsize=54:y=100:alpha=0.85,"
+          f"drawtext={dt}:text='{TAGLINE}':fontsize=38:y=170:alpha=0.6,"
+          f"drawtext={dt}:text='{word}':fontsize={fs}:y=270:shadowx=6:shadowy=6,"
+          f"drawbox=x=90:y=430:w='(iw-180)*t/{dur:.2f}':h=14:color=0xffd166@0.95:t=fill,"
+          f"format=yuv420p[v]")
+    run([FFMPEG, "-y", "-f", "lavfi", "-i",
+         f"gradients=size={W}x{H}:rate={FPS}:c0={c0}:c1={c1}:x0=0:y0=0:x1={W}:y1={H}:speed=0.03",
+         "-loop", "1", "-i", f"emoji{i}.png", "-t", f"{dur:.3f}",
+         "-filter_complex", fc, "-map", "[v]", *enc, scene_name], cwd=WORK)
     return out
 
 
@@ -206,31 +225,45 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
             start = grp[0][1]
             end = words[k + 3][1] if k + 3 < len(words) else sc["end"] - 0.05
             txt = " ".join(w for w, _, _ in grp).upper()
-            ev.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\an5\\pos({W//2},{int(H*0.62)})}}{txt}")
+            ev.append(f"Dialogue: 0,{ts(start)},{ts(end)},Cap,,0,0,0,,{{\\an5\\pos({W//2},{int(H*0.70)})}}{txt}")
     (WORK / "captions.ass").write_text(head + "\n".join(ev), encoding="utf-8")
 
 
 # ---------- 5. assemble ----------
-def assemble(topic, voice, n, total):
+def make_audio_beds(total, starts):
+    """Generated (so royalty-free) music bed + whoosh at each scene change."""
+    music = (f"aevalsrc='0.5*sin(2*PI*110*t)*exp(-6*mod(t,0.5))"
+             f"+0.10*sin(2*PI*220*t)+0.08*sin(2*PI*277.18*t)+0.08*sin(2*PI*329.63*t)"
+             f"+0.05*sin(2*PI*440*t)*(0.5+0.5*sin(2*PI*0.25*t))':s=44100:d={total + 1:.2f}")
+    run([FFMPEG, "-y", "-f", "lavfi", "-i", music, "-af",
+         f"lowpass=f=1800,afade=t=in:d=1,afade=t=out:st={max(total - 1, 0):.2f}:d=1.5", WORK / "music.wav"])
+    run([FFMPEG, "-y", "-f", "lavfi", "-i", "anoisesrc=d=0.5:c=pink:a=0.6", "-af",
+         "highpass=f=400,lowpass=f=5000,afade=t=in:d=0.25,afade=t=out:st=0.2:d=0.3", WORK / "whoosh.wav"])
+
+
+def assemble(topic, voice, n, total, starts):
     lst = WORK / "scenes.txt"
     lst.write_text("".join(f"file 'scene{i}.mp4'\n" for i in range(n)))
     run([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", "scenes.txt", "-c", "copy", "silent.mp4"], cwd=WORK)
+    make_audio_beds(total, starts)
     out = OUT / f"{slug(topic)}.mp4"
     OUT.mkdir(exist_ok=True)
-    for f in ("ariblk.ttf", "impact.ttf"):  # font next to the .ass so libass finds it
+    for f in ("ariblk.ttf", "impact.ttf"):
         src = Path("C:/Windows/Fonts") / f
         if src.exists():
             shutil.copy(src, WORK / f)
-    vf = "subtitles=captions.ass:fontsdir=."
-    cmd = [FFMPEG, "-y", "-i", "silent.mp4", "-i", "voice.wav"]
-    if MUSIC.exists():
-        cmd += ["-stream_loop", "-1", "-i", str(MUSIC)]
-        af = "[2:a]volume=0.12[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0[a]"
-    else:
-        af = "[1:a]anull[a]"
-    cmd += ["-filter_complex", f"[0:v]{vf}[v];{af}", "-map", "[v]", "-map", "[a]",
+    cmd = [FFMPEG, "-y", "-i", "silent.mp4", "-i", "voice.wav", "-i", "music.wav"]
+    ins = ""
+    for k, t in enumerate(starts[1:]):
+        cmd += ["-i", "whoosh.wav"]
+        ins += f"[{3 + k}:a]adelay={int(max(t - 0.15, 0) * 1000)}|{int(max(t - 0.15, 0) * 1000)},volume=0.5[w{k}];"
+    labels = "".join(f"[w{k}]" for k in range(len(starts) - 1))
+    af = (f"[1:a]volume=1.6,aformat=channel_layouts=stereo[v1];"
+          f"[2:a]volume=0.22,aformat=channel_layouts=stereo[m];{ins}"
+          f"[v1][m]{labels}amix=inputs={2 + len(starts) - 1}:duration=first:normalize=0,alimiter=limit=0.95[a]")
+    cmd += ["-filter_complex", f"[0:v]subtitles=captions.ass:fontsdir=.[v];{af}", "-map", "[v]", "-map", "[a]",
             "-t", f"{total:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)]
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", str(out)]
     run(cmd, cwd=WORK)
     return out
 
@@ -255,7 +288,7 @@ def main():
     print("[4/5] captions")
     make_ass(scenes)
     print("[5/5] render")
-    out = assemble(topic, voice, len(scenes), scenes[-1]["end"])
+    out = assemble(topic, voice, len(scenes), scenes[-1]["end"], [sc["start"] for sc in scenes])
     print(f"done: {out}")
 
 
