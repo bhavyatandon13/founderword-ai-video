@@ -18,6 +18,3 @@ python make.py "runway"      # -> output/runway.mp4
 - Python 3.11+. ffmpeg is bundled via `imageio-ffmpeg` (a system ffmpeg is used if present).
 - Copy `.env.example` to `.env`, add your own free Pexels key. `.env` is gitignored.
 - Optional: `claude` CLI on PATH for scripts.
-
-## Daily schedule
-`.github/workflows/daily.yml` can run `make.py` on a cron; see PLAN.md.
