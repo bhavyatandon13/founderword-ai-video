@@ -34,6 +34,7 @@ VOICE = os.getenv("TTS_VOICE", "en-US-AndrewNeural")
 W, H, FPS = 1080, 1920, 30
 PEXELS_KEY = os.getenv("PEXELS_API_KEY", "")
 MUSIC = ROOT / "assets" / "music.mp3"  # optional, royalty-free only
+TOPIC = ""
 PALETTE = ["0x1b1b3a", "0x693668", "0xa74482", "0x0f3d3e", "0x2d4a7a"]
 
 
@@ -142,6 +143,7 @@ def fetch_pexels(query, i):
 def make_scene_clip(i, sc):
     dur = sc["end"] - sc["start"]
     out = WORK / f"scene{i}.mp4"
+    scene_name = f"scene{i}.mp4"
     src = fetch_pexels(sc["search"], i)
     vf_fit = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1"
     enc = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
@@ -151,10 +153,18 @@ def make_scene_clip(i, sc):
         run([FFMPEG, "-y", "-stream_loop", "-1", "-i", src, "-t", f"{dur:.3f}", "-vf", vf, *enc, out])
     else:
         c = PALETTE[i % len(PALETTE)]
+        for f in ("ariblk.ttf",):
+            if (Path("C:/Windows/Fonts") / f).exists():
+                shutil.copy(Path("C:/Windows/Fonts") / f, WORK / f)
+        word = re.sub(r"[^A-Za-z0-9 ]", "", TOPIC).upper()
+        dt = "fontfile=ariblk.ttf:fontcolor=white:x=(w-text_w)/2"
         vf = (f"format=yuv420p,vignette=PI/4,"
-              f"zoompan=z='1+0.0008*on':d=1:s={W}x{H}:fps={FPS}")
+              f"drawtext={dt}:text='FOUNDERWORD':fontsize=54:y=130:alpha=0.85,"
+              f"drawtext={dt}:text='WORD OF THE DAY':fontsize=40:y=210:alpha=0.6,"
+              f"drawtext={dt}:text='{word}':fontsize=150:y=560:shadowx=6:shadowy=6,"
+              f"drawbox=x=90:y=760:w='(iw-180)*min(t/{dur:.2f}\\,1)':h=14:color=0xffd166@0.95:t=fill")
         run([FFMPEG, "-y", "-f", "lavfi", "-i", f"color=c={c}:s={W}x{H}:r={FPS}", "-t", f"{dur:.3f}",
-             "-vf", vf, *enc, out])
+             "-vf", vf, *enc, scene_name], cwd=WORK)
     return out
 
 
@@ -219,8 +229,10 @@ def main():
     if len(sys.argv) < 2:
         sys.exit('usage: python make.py "topic word"')
     topic = " ".join(sys.argv[1:])
+    global TOPIC
+    TOPIC = topic
     shutil.rmtree(WORK, ignore_errors=True)
-    WORK.mkdir()
+    WORK.mkdir(exist_ok=True)
     print(f"[1/5] script for '{topic}'")
     lines = make_script(topic)
     for ln in lines:
