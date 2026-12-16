@@ -35,6 +35,9 @@ W, H, FPS = 1080, 1920, 30
 PEXELS_KEY = os.getenv("PEXELS_API_KEY", "")
 MUSIC = ROOT / "assets" / "music.mp3"  # optional, royalty-free only
 TOPIC = ""
+TITLE = ""
+PAGE_NAME = os.getenv("PAGE_NAME", "FOUNDERWORD")
+TAGLINE = os.getenv("TAGLINE", "WORD OF THE DAY")
 PALETTE = ["0x1b1b3a", "0x693668", "0xa74482", "0x0f3d3e", "0x2d4a7a"]
 
 
@@ -62,6 +65,12 @@ literal and visual (e.g. "coffee shop owner")."""
 
 
 def make_script(topic):
+    f = ROOT / "scripts" / f"{slug(topic)}.json"  # hand-approved script wins
+    if f.exists():
+        d = json.loads(f.read_text(encoding="utf-8"))
+        global TITLE
+        TITLE = d.get("title", TITLE)
+        return d["lines"]
     try:
         r = subprocess.run([shutil.which("claude") or "claude", "-p"], input=PROMPT.format(topic=topic),
                            capture_output=True, text=True, timeout=120, encoding="utf-8")
@@ -156,12 +165,13 @@ def make_scene_clip(i, sc):
         for f in ("ariblk.ttf",):
             if (Path("C:/Windows/Fonts") / f).exists():
                 shutil.copy(Path("C:/Windows/Fonts") / f, WORK / f)
-        word = re.sub(r"[^A-Za-z0-9 ]", "", TOPIC).upper()
+        word = re.sub(r"[^A-Za-z0-9 =]", "", TITLE or TOPIC).upper()
+        fs = min(150, int(940 / (0.78 * max(len(word), 1))))
         dt = "fontfile=ariblk.ttf:fontcolor=white:x=(w-text_w)/2"
         vf = (f"format=yuv420p,vignette=PI/4,"
-              f"drawtext={dt}:text='FOUNDERWORD':fontsize=54:y=130:alpha=0.85,"
-              f"drawtext={dt}:text='WORD OF THE DAY':fontsize=40:y=210:alpha=0.6,"
-              f"drawtext={dt}:text='{word}':fontsize=150:y=560:shadowx=6:shadowy=6,"
+              f"drawtext={dt}:text='{PAGE_NAME}':fontsize=54:y=130:alpha=0.85,"
+              f"drawtext={dt}:text='{TAGLINE}':fontsize=40:y=210:alpha=0.6,"
+              f"drawtext={dt}:text='{word}':fontsize={fs}:y=560:shadowx=6:shadowy=6,"
               f"drawbox=x=90:y=760:w='(iw-180)*min(t/{dur:.2f}\\,1)':h=14:color=0xffd166@0.95:t=fill")
         run([FFMPEG, "-y", "-f", "lavfi", "-i", f"color=c={c}:s={W}x{H}:r={FPS}", "-t", f"{dur:.3f}",
              "-vf", vf, *enc, scene_name], cwd=WORK)
